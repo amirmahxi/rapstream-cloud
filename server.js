@@ -1,4 +1,4 @@
-import 'global-agent/bootstrap'; // 👈 این خط باید همیشه اولین خط باشه
+import 'global-agent/bootstrap.js'; // 👈 این خط باید همیشه اولین خط باشه
 import express from 'express';
 import cors from 'cors';
 import axios from 'axios';
