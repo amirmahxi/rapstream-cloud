@@ -95,7 +95,8 @@ app.get('/api/download/:id', async (req, res) => {
         res.setHeader('Content-Disposition', `attachment; filename="${track.title}.mp3"`);
         res.send(buffer);
     } catch (error) {
-        res.status(500).json({ error: 'Download failed' });
+        console.error("Download Error Details:", error); // این خط رو اضافه کن
+        res.status(500).json({ error: 'Download failed', details: error.message }); // اینجا details رو اضافه کردم
     }
 });
 
