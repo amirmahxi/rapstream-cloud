@@ -1,31 +1,37 @@
 import express from 'express';
 import cors from 'cors';
-import { Song } from '@saavn-labs/sdk';
+import { JioSaavnClient } from 'jiosaavn-api-client';
 
 const app = express();
 app.use(cors());
 const PORT = process.env.PORT || 10000;
 
-app.get('/', (req, res) => {
-    res.send('🚀 RapStream Backend (Saavn SDK) is Live!');
+// ساخت کلاینت JioSaavn با تنظیمات پایدار
+const client = new JioSaavnClient({
+    baseUrl: "https://www.jiosaavn.com/api.php",
+    timeoutMs: 15000 
 });
 
-// تابع کمکی برای تبدیل دیتای SDK به فرمت اپ ما
+app.get('/', (req, res) => {
+    res.send('🚀 RapStream Backend (JioSaavn Client) is Live!');
+});
+
+// تابع کمکی برای تبدیل خروجی کتابخانه به فرمت اپ ما
 const formatSongs = (results) => {
     if (!results || !Array.isArray(results)) return [];
     return results.map(song => {
-        // استخراج لینک پخش ۳۲۰ از خروجی SDK
-        // SDK معمولاً لینک‌ها را در downloadUrl یا media_url قرار می‌دهد
-        const downloadUrl = song.downloadUrl?.[0]?.url || song.media_url || '';
-        
+        // این کتابخانه خودش لینکهای دانلود رو از قبل رمزگشایی کرده
+        const downloadUrl = song.downloadLinks?.find(d => d.quality === '320kbps') || song.downloadLinks?.[0];
+        const image = song.images?.find(i => i.quality === '500x500') || song.images?.[0];
+
         return {
             id: song.id,
             title: song.title,
-            artist: song.subtitle || 'Unknown Artist',
-            artistId: song.artists?.[0]?.id || '0',
-            artworkUrl: song.image || '',
-            previewUrl: downloadUrl,
-            streamUrl: downloadUrl
+            artist: song.artistNames?.join(', ') || 'Unknown Artist',
+            artistId: song.artists?.primary?.[0]?.id || '0',
+            artworkUrl: image?.url || '',
+            previewUrl: downloadUrl?.url || '',
+            streamUrl: downloadUrl?.url || ''
         };
     }).filter(t => t.streamUrl);
 };
@@ -36,8 +42,10 @@ app.get('/api/search', async (req, res) => {
     if (!query) return res.status(400).json({ error: 'Query required' });
 
     try {
-        const results = await Song.search({ query: query, limit: 20 });
-        const tracks = formatSongs(results.results);
+        const searchResult = await client.searchSongs({ query: query, limit: 20 });
+        if (!searchResult.success) throw new Error(searchResult.message);
+        
+        const tracks = formatSongs(searchResult.data.results);
         res.json({ tracks, artists: [], albums: [] });
     } catch (error) {
         console.error("Search Error:", error.message);
@@ -48,8 +56,10 @@ app.get('/api/search', async (req, res) => {
 // ۲. مسیر دیسکاور (صفحه اصلی)
 app.get('/api/discover', async (req, res) => {
     try {
-        const results = await Song.search({ query: 'Eminem', limit: 10 });
-        const tracks = formatSongs(results.results);
+        const searchResult = await client.searchSongs({ query: 'Eminem', limit: 10 });
+        if (!searchResult.success) return res.json({ tracks: [], albums: [] });
+
+        const tracks = formatSongs(searchResult.data.results);
         res.json({ tracks, albums: [] });
     } catch (error) {
         console.error("Discover Error:", error.message);
