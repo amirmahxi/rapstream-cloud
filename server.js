@@ -26,9 +26,24 @@ if (ARL_TOKEN) {
 app.get('/api/download/:id', async (req, res) => {
     try {
         const track = await getTrackInfo(req.params.id);
-        const audioBuffer = await downloadTrackBuffer(track, 1);
-        if (!audioBuffer) throw new Error('Not available');
-        const { buffer } = await addTrackTags(audioBuffer, track);
+        
+        // آدرس پروکسی کلادفلر خودت (لینک ورکر رو اینجا بذار)
+        const workerProxyUrl = 'https://amirmahxi.michaelsco3440.workers.dev/'; 
+        
+        // لینک مستقیم دانلود دیزر
+        const directDeezerUrl = track.downloadUrl; 
+
+        // درخواست دانلود از طریق پروکسی کلادفلر
+        const proxyUrl = `${workerProxyUrl}?url=${encodeURIComponent(directDeezerUrl)}`;
+        
+        const response = await axios.get(proxyUrl, { 
+            responseType: 'arraybuffer',
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+            }
+        });
+        
+        const buffer = Buffer.from(response.data);
         
         res.setHeader('Content-Type', 'audio/mpeg');
         res.setHeader('Content-Disposition', `attachment; filename="${track.title}.mp3"`);
