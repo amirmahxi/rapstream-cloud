@@ -9,6 +9,6 @@
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.21.2",
-    "@saavn-labs/sdk": "^0.1.5"
+    "jiosaavn-api-client": "^2.0.0"
   }
 }
