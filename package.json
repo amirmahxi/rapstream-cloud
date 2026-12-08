@@ -7,8 +7,8 @@
     "start": "node server.js"
   },
   "dependencies": {
+    "axios": "^1.7.9",
     "cors": "^2.8.5",
-    "express": "^4.21.2",
-    "jiosaavn-api-client": "^2.0.0"
+    "express": "^4.21.2"
   }
 }
