@@ -1,71 +1,68 @@
 import express from 'express';
 import cors from 'cors';
-import pkg from 'saavnapi';
+import axios from 'axios';
 
-const { SaavnAPI } = pkg;
 const app = express();
 app.use(cors());
 const PORT = process.env.PORT || 10000;
 
 app.get('/', (req, res) => {
-    res.send('🚀 RapStream Backend (Saavn Edition) is Live!');
+    res.send('🚀 RapStream Backend (Saavn Direct API) is Live!');
 });
 
-// ۱. مسیر سرچ
+// تابع کمکی برای تبدیل دیتای JioSaavn به فرمت اپ ما
+const formatSongs = (results) => {
+    if (!results || !Array.isArray(results)) return [];
+    return results.map(song => {
+        // پیدا کردن لینک دانلود ۳۲۰
+        const downloadUrl = song.downloadUrl?.find(d => d.quality === '320kbps') || song.downloadUrl?.[song.downloadUrl?.length - 1];
+        // پیدا کردن کاور ۵۰۰
+        const image = song.image?.find(i => i.quality === '500x500') || song.image?.[song.image?.length - 1];
+        
+        return {
+            id: song.id,
+            title: song.name,
+            artist: song.artists?.primary?.map(a => a.name).join(', ') || 'Unknown Artist',
+            artistId: song.artists?.primary?.[0]?.id || '0',
+            artworkUrl: image?.url || '',
+            previewUrl: downloadUrl?.url || '',
+            streamUrl: downloadUrl?.url || ''
+        };
+    }).filter(t => t.streamUrl);
+};
+
+// ۱. سرچ
 app.get('/api/search', async (req, res) => {
     const query = req.query.q;
     if (!query) return res.status(400).json({ error: 'Query required' });
 
     try {
-        const results = await SaavnAPI.search.searchSongs({ query: query, page: 0, limit: 20 });
-        
-        if (!results || !results.data) return res.json({ tracks: [], artists: [], albums: [] });
-
-        const tracks = results.data.map(song => {
-            const artwork = song.images.find(img => img.quality === '500x500') || song.images[0];
-            const downloadUrl = song.downloadUrls.find(d => d.quality === '320kbps') || song.downloadUrls[song.downloadUrls.length - 1];
-
-            return {
-                id: song.id,
-                title: song.title,
-                artist: song.artists.primary.map(a => a.name).join(', '),
-                artistId: song.artists.primary[0]?.id || '0',
-                artworkUrl: artwork ? artwork.url : '',
-                previewUrl: downloadUrl ? downloadUrl.url : '', // برای پخش
-                streamUrl: downloadUrl ? downloadUrl.url : ''    // برای دانلود مستقیم
-            };
-        }).filter(t => t.streamUrl);
-
-        res.json({ tracks: tracks, artists: [], albums: [] });
+        const response = await axios.get(`https://jiosaavn-api.vercel.app/api/search/songs?query=${encodeURIComponent(query)}&limit=20`);
+        const results = response.data?.data?.results || [];
+        const tracks = formatSongs(results);
+        res.json({ tracks, artists: [], albums: [] });
     } catch (error) {
-        console.error(error);
+        console.error("Search Error:", error.message);
         res.status(500).json({ error: 'Search failed' });
     }
 });
 
-// ۲. مسیر صفحه اصلی (Discover)
+// ۲. دیسکاور
 app.get('/api/discover', async (req, res) => {
     try {
-        const results = await SaavnAPI.search.searchSongs({ query: 'Eminem', page: 0, limit: 10 });
-        const tracks = results.data.map(song => {
-            const downloadUrl = song.downloadUrls.find(d => d.quality === '320kbps') || song.downloadUrls[song.downloadUrls.length - 1];
-            return {
-                id: song.id, title: song.title, artist: song.artists.primary.map(a => a.name).join(', '),
-                artistId: song.artists.primary[0]?.id || '0', artworkUrl: song.images[1]?.url || song.images[0].url,
-                previewUrl: downloadUrl.url, streamUrl: downloadUrl.url
-            };
-        });
+        const response = await axios.get(`https://jiosaavn-api.vercel.app/api/search/songs?query=Eminem&limit=10`);
+        const results = response.data?.data?.results || [];
+        const tracks = formatSongs(results);
         res.json({ tracks, albums: [] });
     } catch (error) {
+        console.error("Discover Error:", error.message);
         res.json({ tracks: [], albums: [] });
     }
 });
 
-// ۳. مسیرهای آرتیست و آلبوم (فعلاً خالی تا ارور ندن)
+// ۳. مسیرهای فیک برای جلوگیری از ارور
 app.get('/api/artist/:id', (req, res) => res.json({ artist: {}, tracks: [], albums: [] }));
 app.get('/api/album/:id', (req, res) => res.json({ album: {}, tracks: [] }));
-
-// ۴. دانلود (دیگه نیازی به این مسیر نیست، ولی برای جلوگیری از ارور فرانت‌اند می‌ذاریم)
 app.get('/api/download/:id', (req, res) => res.status(400).json({ error: 'Use streamUrl directly.' }));
 
 app.listen(PORT, () => console.log(`🚀 Backend running on port ${PORT}`));
