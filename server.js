@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import pkg from 'saavnapi';
+import SaavnAPI from 'saavnapi';
 
 const { SaavnAPI } = pkg;
 const app = express();
